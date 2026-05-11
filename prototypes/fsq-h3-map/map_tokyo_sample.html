@@ -1,0 +1,1295 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>Nava Tokyo POI Sample Map</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <link
+      href="https://unpkg.com/maplibre-gl/dist/maplibre-gl.css"
+      rel="stylesheet"
+    />
+
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        background: #0b1020;
+        font-family:
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+      }
+
+      #map {
+        width: 100%;
+        height: 100%;
+      }
+
+      .panel {
+        position: absolute;
+        left: 20px;
+        top: 20px;
+        z-index: 10;
+        width: 340px;
+        padding: 16px 18px;
+        border-radius: 18px;
+        background: rgba(12, 18, 32, 0.84);
+        backdrop-filter: blur(16px);
+        color: #f8fafc;
+        box-shadow: 0 18px 60px rgba(0, 0, 0, 0.35);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .panel h1 {
+        margin: 0 0 8px;
+        font-size: 17px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+
+      .panel p {
+        margin: 0 0 12px;
+        font-size: 13px;
+        line-height: 1.5;
+        color: rgba(248, 250, 252, 0.72);
+      }
+
+      .legend {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 7px 10px;
+        margin-top: 10px;
+      }
+
+      .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 12px;
+        color: rgba(248, 250, 252, 0.78);
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        border-radius: 999px;
+        padding: 6px 8px;
+        cursor: pointer;
+        text-align: left;
+      }
+
+      .legend-item:hover {
+        background: rgba(255, 255, 255, 0.08);
+      }
+
+      .legend-item.is-off {
+        opacity: 0.32;
+      }
+
+      .legend-item.is-off .legend-dot {
+        box-shadow: none;
+      }
+
+      .legend-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        display: inline-block;
+        box-shadow: 0 0 12px currentColor;
+      }
+
+      .clear-selection {
+        width: 100%;
+        margin-top: 10px;
+        padding: 8px 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 184, 107, 0.22);
+        background: rgba(255, 184, 107, 0.08);
+        color: rgba(255, 184, 107, 0.92);
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .clear-selection:hover {
+        background: rgba(255, 184, 107, 0.14);
+      }
+
+      .clear-selection:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
+
+      .zoom-debug {
+        position: absolute;
+        right: 20px;
+        top: 20px;
+        z-index: 10;
+        padding: 10px 12px;
+        border-radius: 14px;
+        background: rgba(12, 18, 32, 0.84);
+        backdrop-filter: blur(14px);
+        color: #f8fafc;
+        font-size: 13px;
+        font-weight: 700;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: 0 14px 40px rgba(0, 0, 0, 0.32);
+      }
+
+      .zoom-debug small {
+        display: block;
+        margin-top: 3px;
+        color: rgba(248, 250, 252, 0.58);
+        font-size: 11px;
+        font-weight: 500;
+      }
+
+      .maplibregl-popup-content {
+        border-radius: 16px;
+        padding: 14px 16px;
+        background: #111827;
+        color: #f9fafb;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .maplibregl-popup-tip {
+        border-top-color: #111827 !important;
+        border-bottom-color: #111827 !important;
+      }
+
+      .popup-card {
+        width: 340px;
+      }
+
+      .popup-title {
+        font-size: 15px;
+        font-weight: 800;
+        margin-bottom: 6px;
+        color: #ffffff;
+        letter-spacing: -0.02em;
+      }
+
+      .popup-subtitle {
+        margin-bottom: 10px;
+        font-size: 13px;
+        font-weight: 700;
+        color: #ffb86b;
+        letter-spacing: -0.02em;
+      }
+
+      .nava-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 9px;
+        margin-bottom: 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        background: rgba(255, 184, 107, 0.12);
+        color: #ffb86b;
+        border: 1px solid rgba(255, 184, 107, 0.22);
+      }
+
+      .popup-section {
+        padding-top: 8px;
+        margin-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .popup-section:first-of-type {
+        border-top: 0;
+        margin-top: 0;
+        padding-top: 0;
+      }
+
+      .popup-row {
+        display: grid;
+        grid-template-columns: 76px 1fr;
+        gap: 8px;
+        margin: 5px 0;
+        font-size: 12px;
+        line-height: 1.45;
+      }
+
+      .popup-label {
+        color: rgba(249, 250, 251, 0.48);
+        white-space: nowrap;
+      }
+
+      .popup-value {
+        color: rgba(249, 250, 251, 0.82);
+        word-break: break-word;
+      }
+
+      .popup-link {
+        color: #ffb86b;
+        word-break: break-word;
+        text-decoration: none;
+      }
+
+      .popup-link:hover {
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="map"></div>
+
+    <div class="zoom-debug">
+      Zoom: <span id="zoomValue">-</span>
+      <small id="zoomMode">loading</small>
+    </div>
+
+    <div class="panel">
+      <h1>Nava Tokyo POI Sample</h1>
+      <p>
+        FSQ OS Places 도쿄권 POI 100,000개 샘플입니다. H3 셀을 선택하면 줌을
+        올려도 선택 구역이 유지되고, 해당 구역 안의 POI만 밝게 표시됩니다.
+      </p>
+
+      <div class="legend">
+        <button
+          class="legend-item filter-toggle"
+          data-filter="food"
+          type="button"
+        >
+          <span
+            class="legend-dot"
+            style="color: #ffb86b; background: #ffb86b"
+          ></span
+          >음식
+        </button>
+
+        <button
+          class="legend-item filter-toggle"
+          data-filter="cafe"
+          type="button"
+        >
+          <span
+            class="legend-dot"
+            style="color: #7dd3fc; background: #7dd3fc"
+          ></span
+          >카페
+        </button>
+
+        <button
+          class="legend-item filter-toggle"
+          data-filter="drink"
+          type="button"
+        >
+          <span
+            class="legend-dot"
+            style="color: #f472b6; background: #f472b6"
+          ></span
+          >술집
+        </button>
+
+        <button
+          class="legend-item filter-toggle"
+          data-filter="retail"
+          type="button"
+        >
+          <span
+            class="legend-dot"
+            style="color: #a78bfa; background: #a78bfa"
+          ></span
+          >상점
+        </button>
+
+        <button
+          class="legend-item filter-toggle"
+          data-filter="culture"
+          type="button"
+        >
+          <span
+            class="legend-dot"
+            style="color: #facc15; background: #facc15"
+          ></span
+          >문화
+        </button>
+
+        <button
+          class="legend-item filter-toggle"
+          data-filter="outdoor"
+          type="button"
+        >
+          <span
+            class="legend-dot"
+            style="color: #4ade80; background: #4ade80"
+          ></span
+          >야외
+        </button>
+
+        <button
+          class="legend-item filter-toggle"
+          data-filter="transit"
+          type="button"
+        >
+          <span
+            class="legend-dot"
+            style="color: #94a3b8; background: #94a3b8"
+          ></span
+          >교통
+        </button>
+
+        <button
+          class="legend-item filter-toggle"
+          data-filter="other"
+          type="button"
+        >
+          <span
+            class="legend-dot"
+            style="color: #64748b; background: #64748b"
+          ></span
+          >기타
+        </button>
+      </div>
+
+      <button
+        id="clearSelectionBtn"
+        class="clear-selection"
+        type="button"
+        disabled
+      >
+        H3 선택 해제
+      </button>
+    </div>
+
+    <script src="https://unpkg.com/maplibre-gl/dist/maplibre-gl.js"></script>
+
+    <script>
+      /*
+      SOURCE / LAYER 이름 정리
+
+      SOURCE: "osm-dark"
+      - 배경 지도 타일 소스
+
+      SOURCE: "tokyo-poi"
+      - tokyo_poi_sample.geojson
+      - 개별 POI 점 데이터
+      - 각 POI는 properties.h3_id를 가진다.
+
+      SOURCE: "tokyo-h3"
+      - tokyo_h3_density.geojson
+      - H3 탐험 구역 셀 데이터
+      - 각 셀도 properties.h3_id를 가진다.
+
+      같은 이름 주의:
+      - POI의 h3_id와 H3 셀의 h3_id는 같은 연결키다.
+      - 선택한 H3 셀 안의 POI를 밝게 표시할 때 이 값을 비교한다.
+
+      LAYER: "h3-density-fill"
+      - 낮은 줌에서 보이는 기본 H3 셀 채움 레이어
+
+      LAYER: "h3-density-outline"
+      - 낮은 줌에서 보이는 기본 H3 셀 경계선 레이어
+
+      LAYER: "h3-density-hover-fill"
+      - 마우스를 올린 H3 셀 채움 강조 레이어
+      - 낮은 줌에서만 사용
+
+      LAYER: "h3-density-hover-outline"
+      - 마우스를 올린 H3 셀 경계선 강조 레이어
+      - 낮은 줌에서만 사용
+
+      LAYER: "h3-density-selected-fill"
+      - 클릭해서 선택한 H3 셀 채움 강조 레이어
+      - 높은 줌에서도 계속 남는다.
+
+      LAYER: "h3-density-selected-outline"
+      - 클릭해서 선택한 H3 셀 경계선 강조 레이어
+      - 높은 줌에서도 계속 남는다.
+
+      LAYER: "poi-glow"
+      - POI 점 뒤쪽 glow 레이어
+
+      LAYER: "poi-points"
+      - 실제 클릭 가능한 POI 점 레이어
+    */
+
+      const map = new maplibregl.Map({
+        container: "map",
+        center: [139.74, 35.68],
+        zoom: 10.5,
+        pitch: 45,
+        bearing: -18,
+        style: {
+          version: 8,
+          sources: {
+            "osm-dark": {
+              type: "raster",
+              tiles: [
+                "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+                "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+                "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+              ],
+              tileSize: 256,
+              attribution: "© OpenStreetMap contributors © CARTO",
+            },
+          },
+          layers: [
+            {
+              id: "osm-dark-layer",
+              type: "raster",
+              source: "osm-dark",
+            },
+          ],
+        },
+      });
+
+      map.addControl(new maplibregl.NavigationControl(), "bottom-right");
+
+      const H3_MAX_ZOOM = 12.2;
+      const POI_CLICK_ZOOM = 13;
+
+      // 선택한 H3 셀 ID
+      // null이면 선택된 셀이 없다는 뜻.
+      let selectedH3Id = null;
+
+      const updateZoomDebug = () => {
+        const zoomValueEl = document.getElementById("zoomValue");
+        const zoomModeEl = document.getElementById("zoomMode");
+
+        if (!zoomValueEl || !zoomModeEl) return;
+
+        const zoom = map.getZoom();
+        zoomValueEl.textContent = zoom.toFixed(2);
+
+        if (zoom < H3_MAX_ZOOM) {
+          zoomModeEl.textContent = selectedH3Id
+            ? "h3 selected mode"
+            : "h3 density mode";
+        } else if (zoom < POI_CLICK_ZOOM) {
+          zoomModeEl.textContent = selectedH3Id
+            ? "selected poi preview"
+            : "poi preview mode";
+        } else {
+          zoomModeEl.textContent = selectedH3Id
+            ? "selected poi detail"
+            : "poi detail mode";
+        }
+      };
+
+      map.on("load", updateZoomDebug);
+      map.on("zoom", updateZoomDebug);
+      map.on("move", updateZoomDebug);
+
+      const esc = (value) => {
+        if (!value || value === "NaN" || value === "null") return "";
+        return String(value)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#039;");
+      };
+
+      const row = (label, value) => {
+        const safeValue = esc(value);
+        if (!safeValue) return "";
+
+        return `
+        <div class="popup-row">
+          <span class="popup-label">${label}</span>
+          <span class="popup-value">${safeValue}</span>
+        </div>
+      `;
+      };
+
+      const linkRow = (label, value) => {
+        const safeValue = esc(value);
+        if (!safeValue) return "";
+
+        const href = safeValue.startsWith("http")
+          ? safeValue
+          : `https://${safeValue}`;
+
+        return `
+        <div class="popup-row">
+          <span class="popup-label">${label}</span>
+          <a class="popup-link" href="${href}" target="_blank" rel="noreferrer">
+            ${safeValue}
+          </a>
+        </div>
+      `;
+      };
+
+      const colorByType = [
+        "match",
+        ["get", "nava_type"],
+        "food",
+        "#ffb86b",
+        "cafe",
+        "#7dd3fc",
+        "drink",
+        "#f472b6",
+        "retail",
+        "#a78bfa",
+        "culture",
+        "#facc15",
+        "outdoor",
+        "#4ade80",
+        "transit",
+        "#94a3b8",
+        "health",
+        "#fb7185",
+        "business",
+        "#60a5fa",
+        "utility",
+        "#64748b",
+        "lodging",
+        "#38bdf8",
+        "#cbd5e1",
+      ];
+
+      const h3ColorByType = [
+        "match",
+        ["get", "dominant_type"],
+        "food",
+        "#ffb86b",
+        "cafe",
+        "#7dd3fc",
+        "drink",
+        "#f472b6",
+        "retail",
+        "#a78bfa",
+        "culture",
+        "#facc15",
+        "outdoor",
+        "#4ade80",
+        "transit",
+        "#94a3b8",
+        "#64748b",
+      ];
+
+      /*
+      FILTER 이름 정리
+
+      filterGroups의 key는 왼쪽 버튼 data-filter 값과 같음.
+      각 key는 실제 POI/H3 타입 여러 개를 묶을 수 있음.
+
+      FILTER: "other"
+      - health, business, utility, lodging, other, unknown을 한 번에 제어
+    */
+      const filterGroups = {
+        food: ["food"],
+        cafe: ["cafe"],
+        drink: ["drink"],
+        retail: ["retail"],
+        culture: ["culture"],
+        outdoor: ["outdoor"],
+        transit: ["transit"],
+        other: ["health", "business", "utility", "lodging", "other", "unknown"],
+      };
+
+      const activeFilterGroups = new Set(Object.keys(filterGroups));
+
+      const getActiveTypes = () => {
+        return Array.from(activeFilterGroups).flatMap(
+          (key) => filterGroups[key],
+        );
+      };
+
+      const buildTypeFilter = (propertyName) => {
+        const activeTypes = getActiveTypes();
+
+        if (activeTypes.length === 0) {
+          return ["==", ["get", propertyName], "__none__"];
+        }
+
+        return ["in", ["get", propertyName], ["literal", activeTypes]];
+      };
+
+      const getDefaultPoiOpacityExpression = () => [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        11.8,
+        0.16,
+        12.5,
+        0.48,
+        14,
+        0.78,
+        16,
+        0.9,
+      ];
+
+      const getDefaultPoiStrokeOpacityExpression = () => [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        11.8,
+        0.35,
+        12.5,
+        0.5,
+        14,
+        0.65,
+        16,
+        0.8,
+      ];
+
+      const getDefaultGlowOpacityExpression = () => [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        11.8,
+        0,
+        12.5,
+        0.08,
+        14,
+        0.16,
+        16,
+        0.22,
+      ];
+
+      /*
+      FUNCTION: updatePoiEmphasis
+      역할:
+      - selectedH3Id가 없으면 모든 POI를 일반 표시.
+      - selectedH3Id가 있으면 선택 셀 안의 POI만 밝게 표시.
+      - 선택 셀 밖의 POI는 흐리게 표시.
+    */
+      const updatePoiEmphasis = () => {
+        if (!map.getLayer("poi-points")) return;
+
+        if (!selectedH3Id) {
+          map.setPaintProperty(
+            "poi-points",
+            "circle-opacity",
+            getDefaultPoiOpacityExpression(),
+          );
+
+          map.setPaintProperty(
+            "poi-points",
+            "circle-stroke-opacity",
+            getDefaultPoiStrokeOpacityExpression(),
+          );
+
+          if (map.getLayer("poi-glow")) {
+            map.setPaintProperty(
+              "poi-glow",
+              "circle-opacity",
+              getDefaultGlowOpacityExpression(),
+            );
+          }
+
+          return;
+        }
+
+        map.setPaintProperty("poi-points", "circle-opacity", [
+          "case",
+          ["==", ["get", "h3_id"], selectedH3Id],
+          0.96,
+          0.08,
+        ]);
+
+        map.setPaintProperty("poi-points", "circle-stroke-opacity", [
+          "case",
+          ["==", ["get", "h3_id"], selectedH3Id],
+          0.95,
+          0.08,
+        ]);
+
+        if (map.getLayer("poi-glow")) {
+          map.setPaintProperty("poi-glow", "circle-opacity", [
+            "case",
+            ["==", ["get", "h3_id"], selectedH3Id],
+            0.36,
+            0.015,
+          ]);
+        }
+      };
+
+      const clearH3Selection = () => {
+        selectedH3Id = null;
+
+        if (map.getLayer("h3-density-selected-fill")) {
+          map.setFilter("h3-density-selected-fill", [
+            "==",
+            ["get", "h3_id"],
+            "__none__",
+          ]);
+        }
+
+        if (map.getLayer("h3-density-selected-outline")) {
+          map.setFilter("h3-density-selected-outline", [
+            "==",
+            ["get", "h3_id"],
+            "__none__",
+          ]);
+        }
+
+        const clearButton = document.getElementById("clearSelectionBtn");
+        if (clearButton) {
+          clearButton.disabled = true;
+        }
+
+        updatePoiEmphasis();
+        updateZoomDebug();
+      };
+
+      const setSelectedH3 = (h3Id) => {
+        selectedH3Id = h3Id;
+
+        if (map.getLayer("h3-density-selected-fill")) {
+          map.setFilter("h3-density-selected-fill", [
+            "==",
+            ["get", "h3_id"],
+            h3Id,
+          ]);
+        }
+
+        if (map.getLayer("h3-density-selected-outline")) {
+          map.setFilter("h3-density-selected-outline", [
+            "==",
+            ["get", "h3_id"],
+            h3Id,
+          ]);
+        }
+
+        const clearButton = document.getElementById("clearSelectionBtn");
+        if (clearButton) {
+          clearButton.disabled = false;
+        }
+
+        updatePoiEmphasis();
+        updateZoomDebug();
+      };
+
+      /*
+      FUNCTION: updateLayerFilters
+      역할:
+      - 왼쪽 필터 버튼 상태에 따라 POI/H3 레이어를 숨기거나 보여줌.
+      - 이벤트 등록은 여기서 하지 않음.
+    */
+      const updateLayerFilters = () => {
+        const poiFilter = buildTypeFilter("nava_type");
+        const h3Filter = buildTypeFilter("dominant_type");
+
+        if (map.getLayer("poi-points")) {
+          map.setFilter("poi-points", poiFilter);
+        }
+
+        if (map.getLayer("poi-glow")) {
+          map.setFilter("poi-glow", poiFilter);
+        }
+
+        if (map.getLayer("h3-density-fill")) {
+          map.setFilter("h3-density-fill", h3Filter);
+        }
+
+        if (map.getLayer("h3-density-outline")) {
+          map.setFilter("h3-density-outline", h3Filter);
+        }
+
+        if (map.getLayer("h3-density-hover-fill")) {
+          map.setFilter("h3-density-hover-fill", [
+            "==",
+            ["get", "h3_id"],
+            "__none__",
+          ]);
+        }
+
+        if (map.getLayer("h3-density-hover-outline")) {
+          map.setFilter("h3-density-hover-outline", [
+            "==",
+            ["get", "h3_id"],
+            "__none__",
+          ]);
+        }
+
+        updatePoiEmphasis();
+      };
+
+      const bindFilterButtons = () => {
+        document.querySelectorAll(".filter-toggle").forEach((button) => {
+          const key = button.dataset.filter;
+
+          button.addEventListener("click", () => {
+            if (activeFilterGroups.has(key)) {
+              activeFilterGroups.delete(key);
+              button.classList.add("is-off");
+            } else {
+              activeFilterGroups.add(key);
+              button.classList.remove("is-off");
+            }
+
+            updateLayerFilters();
+          });
+        });
+      };
+
+      const bindClearSelectionButton = () => {
+        const clearButton = document.getElementById("clearSelectionBtn");
+        if (!clearButton) return;
+
+        clearButton.addEventListener("click", () => {
+          clearH3Selection();
+        });
+      };
+
+      const typeLabelKo = {
+        food: "음식 중심",
+        cafe: "카페 중심",
+        drink: "술집/저녁 중심",
+        retail: "상점/쇼핑 중심",
+        culture: "문화 방문 중심",
+        outdoor: "야외/산책 중심",
+        transit: "교통/이동 중심",
+        other: "복합 생활권",
+      };
+
+      const buildH3Narrative = (p) => {
+        const dominant = p.dominant_type || "other";
+        const count = Number(p.count || 0);
+
+        if (dominant === "food") {
+          return "식사 후보가 비교적 많은 구역입니다. 걷는 흐름 중 점심이나 저녁 앵커로 쓰기 좋습니다.";
+        }
+
+        if (dominant === "cafe") {
+          return "카페와 휴식 후보가 많은 구역입니다. 산책 중 쉬어가는 흐름을 만들기 좋습니다.";
+        }
+
+        if (dominant === "drink") {
+          return "저녁 시간대에 어울리는 술집/바 계열이 많은 구역입니다.";
+        }
+
+        if (dominant === "retail") {
+          return "상점과 쇼핑 후보가 섞인 구역입니다. 가볍게 둘러보는 탐색 흐름에 적합합니다.";
+        }
+
+        if (dominant === "culture") {
+          return "문화공간 후보가 포함된 구역입니다. 목적성 있는 방문 구간으로 활용할 수 있습니다.";
+        }
+
+        if (dominant === "outdoor") {
+          return "공원이나 야외 요소가 있는 구역입니다. 걷기와 회복 흐름을 만들기 좋습니다.";
+        }
+
+        if (dominant === "transit") {
+          return "교통 지점 비중이 있는 구역입니다. 이동 전후 연결 지점으로 활용할 수 있습니다.";
+        }
+
+        if (count >= 100) {
+          return "POI 밀도가 높은 복합 구역입니다. 여러 유형의 장소를 섞어 짧은 탐험 흐름을 만들 수 있습니다.";
+        }
+
+        return "여러 장소 유형이 섞인 생활형 구역입니다. 세부 POI를 확인해 탐험 가능성을 판단할 수 있습니다.";
+      };
+
+      const h3MetricRow = (label, value) => {
+        const num = Number(value || 0);
+        if (num <= 0) return "";
+
+        return `
+        <div class="popup-row">
+          <span class="popup-label">${label}</span>
+          <span class="popup-value">${num}</span>
+        </div>
+      `;
+      };
+
+      let h3InteractionsBound = false;
+
+      const bindH3CellInteractions = () => {
+        if (h3InteractionsBound) return;
+        if (!map.getLayer("h3-density-fill")) return;
+
+        h3InteractionsBound = true;
+
+        map.on("mousemove", "h3-density-fill", (e) => {
+          if (map.getZoom() >= H3_MAX_ZOOM) return;
+
+          const feature = e.features && e.features[0];
+          if (!feature) return;
+
+          const h3Id = feature.properties.h3_id;
+
+          map.setFilter("h3-density-hover-fill", [
+            "==",
+            ["get", "h3_id"],
+            h3Id,
+          ]);
+          map.setFilter("h3-density-hover-outline", [
+            "==",
+            ["get", "h3_id"],
+            h3Id,
+          ]);
+
+          map.getCanvas().style.cursor = "pointer";
+        });
+
+        map.on("mouseleave", "h3-density-fill", () => {
+          map.setFilter("h3-density-hover-fill", [
+            "==",
+            ["get", "h3_id"],
+            "__none__",
+          ]);
+          map.setFilter("h3-density-hover-outline", [
+            "==",
+            ["get", "h3_id"],
+            "__none__",
+          ]);
+          map.getCanvas().style.cursor = "";
+        });
+
+        map.on("click", "h3-density-fill", (e) => {
+          if (map.getZoom() >= H3_MAX_ZOOM) return;
+
+          const feature = e.features && e.features[0];
+          if (!feature) return;
+
+          const p = feature.properties;
+          const h3Id = p.h3_id;
+
+          setSelectedH3(h3Id);
+
+          const dominantLabel = typeLabelKo[p.dominant_type] || "복합 생활권";
+          const narrative = buildH3Narrative(p);
+
+          const html = `
+          <div class="popup-card">
+            <div class="popup-title">탐험 구역 요약</div>
+            <div class="popup-subtitle">${dominantLabel}</div>
+            <div class="nava-badge">H3 구역 선택됨</div>
+
+            <div class="popup-section">
+              ${row("POI 수", p.count)}
+              ${row("밀도 점수", p.density_score)}
+              ${row("주요 성격", dominantLabel)}
+            </div>
+
+            <div class="popup-section">
+              ${h3MetricRow("음식", p.food)}
+              ${h3MetricRow("카페", p.cafe)}
+              ${h3MetricRow("술집", p.drink)}
+              ${h3MetricRow("상점", p.retail)}
+              ${h3MetricRow("문화", p.culture)}
+              ${h3MetricRow("야외", p.outdoor)}
+              ${h3MetricRow("교통", p.transit)}
+              ${h3MetricRow("기타", p.other)}
+            </div>
+
+            <div class="popup-section">
+              ${row("Nava 해석", narrative)}
+            </div>
+          </div>
+        `;
+
+          new maplibregl.Popup({
+            closeButton: true,
+            closeOnClick: true,
+            maxWidth: "420px",
+          })
+            .setLngLat(e.lngLat)
+            .setHTML(html)
+            .addTo(map);
+        });
+      };
+
+      map.on("load", async () => {
+        const poiResponse = await fetch("./data/tokyo_poi_sample.geojson")
+        const poiGeojson = await poiResponse.json();
+
+        map.addSource("tokyo-poi", {
+          type: "geojson",
+          data: poiGeojson,
+        });
+
+        try {
+          const h3Response = await fetch("./data/tokyo_h3_density.geojson")
+
+          if (!h3Response.ok) {
+            throw new Error("tokyo_h3_density.geojson not found");
+          }
+
+          const h3Geojson = await h3Response.json();
+
+          map.addSource("tokyo-h3", {
+            type: "geojson",
+            data: h3Geojson,
+          });
+
+          map.addLayer({
+            id: "h3-density-fill",
+            type: "fill",
+            source: "tokyo-h3",
+            maxzoom: H3_MAX_ZOOM,
+            paint: {
+              "fill-color": h3ColorByType,
+              "fill-opacity": [
+                "interpolate",
+                ["linear"],
+                ["get", "density_score"],
+                0,
+                0.06,
+                0.15,
+                0.16,
+                0.35,
+                0.28,
+                0.65,
+                0.42,
+                1,
+                0.58,
+              ],
+            },
+          });
+
+          map.addLayer({
+            id: "h3-density-outline",
+            type: "line",
+            source: "tokyo-h3",
+            maxzoom: H3_MAX_ZOOM,
+            paint: {
+              "line-color": "rgba(255,255,255,0.24)",
+              "line-width": [
+                "interpolate",
+                ["linear"],
+                ["zoom"],
+                8,
+                0.25,
+                11,
+                0.7,
+                12,
+                1.05,
+              ],
+              "line-opacity": [
+                "interpolate",
+                ["linear"],
+                ["zoom"],
+                8,
+                0.1,
+                11,
+                0.3,
+                12,
+                0.48,
+              ],
+            },
+          });
+
+          map.addLayer({
+            id: "h3-density-hover-fill",
+            type: "fill",
+            source: "tokyo-h3",
+            maxzoom: H3_MAX_ZOOM,
+            filter: ["==", ["get", "h3_id"], "__none__"],
+            paint: {
+              "fill-color": "#ffffff",
+              "fill-opacity": 0.16,
+            },
+          });
+
+          map.addLayer({
+            id: "h3-density-hover-outline",
+            type: "line",
+            source: "tokyo-h3",
+            maxzoom: H3_MAX_ZOOM,
+            filter: ["==", ["get", "h3_id"], "__none__"],
+            paint: {
+              "line-color": "rgba(255,255,255,0.85)",
+              "line-width": 1.6,
+              "line-opacity": 0.9,
+            },
+          });
+
+          /*
+          selected 레이어 주의:
+          - maxzoom을 넣지 않는다.
+          - 그래야 줌을 올려도 선택한 H3 셀 하나가 계속 남는다.
+        */
+          map.addLayer({
+            id: "h3-density-selected-fill",
+            type: "fill",
+            source: "tokyo-h3",
+            filter: ["==", ["get", "h3_id"], "__none__"],
+            paint: {
+              "fill-color": "#ffb86b",
+              "fill-opacity": [
+                "interpolate",
+                ["linear"],
+                ["zoom"],
+                8,
+                0.24,
+                12,
+                0.18,
+                14,
+                0.08,
+                16,
+                0.04,
+              ],
+            },
+          });
+
+          map.addLayer({
+            id: "h3-density-selected-outline",
+            type: "line",
+            source: "tokyo-h3",
+            filter: ["==", ["get", "h3_id"], "__none__"],
+            paint: {
+              "line-color": "#ffb86b",
+              "line-width": [
+                "interpolate",
+                ["linear"],
+                ["zoom"],
+                8,
+                1.4,
+                12,
+                2.2,
+                14,
+                3,
+                16,
+                4,
+              ],
+              "line-opacity": 0.95,
+            },
+          });
+
+          bindH3CellInteractions();
+        } catch (error) {
+          console.warn("H3 layer skipped:", error);
+        }
+
+        map.addLayer({
+          id: "poi-glow",
+          type: "circle",
+          source: "tokyo-poi",
+          minzoom: 11.8,
+          paint: {
+            "circle-radius": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              11.8,
+              2,
+              12.5,
+              3.5,
+              14,
+              7,
+              16,
+              12,
+            ],
+            "circle-color": colorByType,
+            "circle-opacity": getDefaultGlowOpacityExpression(),
+            "circle-blur": 0.85,
+          },
+        });
+
+        map.addLayer({
+          id: "poi-points",
+          type: "circle",
+          source: "tokyo-poi",
+          minzoom: 11.8,
+          paint: {
+            "circle-radius": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              11.8,
+              1.2,
+              12.5,
+              2.2,
+              14,
+              4.2,
+              16,
+              6.5,
+            ],
+            "circle-color": colorByType,
+            "circle-opacity": getDefaultPoiOpacityExpression(),
+            "circle-stroke-width": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              11.8,
+              0,
+              13,
+              0.4,
+              16,
+              0.8,
+            ],
+            "circle-stroke-color": "rgba(255,255,255,0.65)",
+            "circle-stroke-opacity": getDefaultPoiStrokeOpacityExpression(),
+          },
+        });
+
+        map.on("click", "poi-points", (e) => {
+          if (map.getZoom() < POI_CLICK_ZOOM) {
+            return;
+          }
+
+          const feature = e.features[0];
+          const p = feature.properties;
+
+          const displayName = esc(p.name_original) || "Unknown Place";
+          const subtitle = esc(p.name_ko)
+            ? `${esc(p.name_ko)} · ${esc(p.subtitle_ko)}`
+            : esc(p.subtitle_ko);
+
+          const regionLine =
+            `${p.region_ko || p.region_original || ""} ${p.locality_ko || p.locality_original || ""}`.trim();
+
+          const html = `
+          <div class="popup-card">
+            <div class="popup-title">${displayName}</div>
+            ${subtitle ? `<div class="popup-subtitle">${subtitle}</div>` : ""}
+            ${p.nava_role_ko ? `<div class="nava-badge">${esc(p.nava_role_ko)}</div>` : ""}
+
+            <div class="popup-section">
+              ${row("지역", regionLine)}
+              ${row("주소", p.address_original)}
+              ${row("우편번호", p.postcode)}
+              ${row("국가", p.country)}
+            </div>
+
+            <div class="popup-section">
+              ${row("Nava 타입", p.nava_type)}
+              ${row("H3 ID", p.h3_id)}
+              ${row("카테고리", p.category_ko)}
+              ${row("원문", p.category_original)}
+              ${row("FSQ ID", p.fsq_place_id)}
+              ${row("갱신일", p.date_refreshed)}
+              ${row("생성일", p.date_created)}
+            </div>
+
+            <div class="popup-section">
+              ${row("전화", p.tel)}
+              ${linkRow("웹사이트", p.website)}
+              ${row("인스타그램", p.instagram)}
+              ${row("트위터", p.twitter)}
+              ${row("이메일", p.email)}
+            </div>
+          </div>
+        `;
+
+          new maplibregl.Popup({
+            closeButton: true,
+            closeOnClick: true,
+            maxWidth: "420px",
+          })
+            .setLngLat(feature.geometry.coordinates)
+            .setHTML(html)
+            .addTo(map);
+        });
+
+        map.on("mouseenter", "poi-points", () => {
+          if (map.getZoom() >= POI_CLICK_ZOOM) {
+            map.getCanvas().style.cursor = "pointer";
+          }
+        });
+
+        map.on("mouseleave", "poi-points", () => {
+          map.getCanvas().style.cursor = "";
+        });
+
+        bindFilterButtons();
+        bindClearSelectionButton();
+        updateLayerFilters();
+      });
+    </script>
+  </body>
+</html>
